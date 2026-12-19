@@ -104,7 +104,7 @@ config SMP
 config NR_CPUS
 	int
 	default 1 if !SMP
-	default 64 if SMP
+	default 8 if SMP
 
 config HZ
 	int
