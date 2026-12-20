@@ -19,6 +19,9 @@
 #include <asm/thread_info.h>
 
 #define COPY_BUDGET (8 * PAGE_SIZE)
+#ifdef CONFIG_WASM_FILE_MMAP_STREAM
+#define STREAM_STAGING_SIZE (16 * PAGE_SIZE) /* 1 MiB; matches virtio-fs max_readahead */
+#endif
 static atomic_t copy_reserved = ATOMIC_INIT(0);
 static atomic_t copy_requests = ATOMIC_INIT(0);
 static atomic_t copy_staging = ATOMIC_INIT(0);
@@ -34,6 +37,7 @@ struct wasm_mmap_callback {
 	unsigned long charge;
 #ifdef CONFIG_WASM_FILE_MMAP_STREAM
 	loff_t position;
+	size_t staging_size;
 	bool stream;
 	bool used;
 	bool reading;
@@ -260,7 +264,8 @@ int wasm_populate_file_mmap(void __user *destination, unsigned long rounded)
 	    !access_ok(destination, rounded))
 		return -EFAULT;
 	while (done < rounded) {
-		size_t count = min_t(unsigned long, PAGE_SIZE, rounded - done);
+		size_t count = min_t(unsigned long, callback->staging_size,
+				     rounded - done);
 		ssize_t read;
 
 		if (callback->aborted || fatal_signal_pending(current))
@@ -309,18 +314,29 @@ static long stream_file(struct file *file, unsigned long rounded, u64 offset)
 	 */
 	if (!reserve_copy(PAGE_SIZE))
 		goto out;
-	staging = kmalloc(PAGE_SIZE, GFP_KERNEL);
-	if (!staging)
-		goto unreserve;
-	atomic_inc(&copy_staging);
-	callback = kmalloc(sizeof(*callback), GFP_KERNEL);
-	if (!callback)
-		goto free;
-	*callback = (struct wasm_mmap_callback) {
-		.next = info->mmap_callbacks, .file = file, .staging = staging,
-		.rounded = rounded, .charge = 2 * PAGE_SIZE,
-		.position = offset, .stream = true,
-	};
+	{
+		size_t staging_size = rounded >= STREAM_STAGING_SIZE ?
+			STREAM_STAGING_SIZE : PAGE_SIZE;
+
+		staging = staging_size > PAGE_SIZE ?
+			kmalloc(staging_size, GFP_KERNEL) : NULL;
+		if (!staging) {
+			staging_size = PAGE_SIZE;
+			staging = kmalloc(PAGE_SIZE, GFP_KERNEL);
+		}
+		if (!staging)
+			goto unreserve;
+		atomic_inc(&copy_staging);
+		callback = kmalloc(sizeof(*callback), GFP_KERNEL);
+		if (!callback)
+			goto free;
+		*callback = (struct wasm_mmap_callback) {
+			.next = info->mmap_callbacks, .file = file,
+			.staging = staging, .rounded = rounded,
+			.charge = 2 * PAGE_SIZE, .position = offset,
+			.staging_size = staging_size, .stream = true,
+		};
+	}
 	info->mmap_callbacks = callback;
 	if (fatal_signal_pending(current)) {
 		result = -EINTR;
