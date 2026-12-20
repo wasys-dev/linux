@@ -59,6 +59,9 @@ int wasm_import(remote_memory, copy)(int id, unsigned long user_addr,
 		void *kernel_addr, unsigned int len, int write);
 void wasm_import(remote_memory, release)(int id);
 
+int wasm_import(user, compile_cache_lookup)(u64 dev, u64 ino, u64 size,
+		u64 mtime_sec, u32 mtime_nsec, u64 ctime_sec, u32 ctime_nsec,
+		u64 image_offset, u32 maximum_memory_pages);
 int wasm_import(user, compile_begin)(u32 len);
 int wasm_import(user, compile_write)(u8 *bytes, u32 offset, u32 len);
 int wasm_import(user, compile_end)(u32 maximum_memory_pages);

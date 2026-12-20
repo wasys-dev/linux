@@ -412,6 +412,27 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 #endif
 	}
 
+	{
+		struct inode *inode = file_inode(bprm->file);
+
+		ret = wasm_user_compile_cache_lookup(
+			(u64)inode->i_sb->s_dev,
+			(u64)inode->i_ino,
+			(u64)image_size,
+			(u64)inode_get_mtime_sec(inode),
+			(u32)inode_get_mtime_nsec(inode),
+			(u64)inode_get_ctime_sec(inode),
+			(u32)inode_get_ctime_nsec(inode),
+			(u64)image_offset,
+			user_memory_limit_pages());
+		if (ret < 0)
+			return ret;
+		if (ret == 1) {
+			compiling = true;
+			goto compiled;
+		}
+	}
+
 	chunk_size = min_t(loff_t, image_size, WASM_EXEC_MAX_CHUNK_SIZE);
 	chunk = kmalloc(chunk_size, GFP_KERNEL);
 	if (!chunk)
@@ -449,6 +470,7 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 	kfree(chunk);
 	chunk = NULL;
 
+compiled:
 	ret = copy_args(bprm);
 	if (ret)
 		goto err;
