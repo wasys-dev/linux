@@ -783,10 +783,12 @@ long anon_pipe_try_read_leaf(struct file *filp, char __user *ubuf,
 	chars = min_t(size_t, buf->len, total_len);
 	if (buf->len == chars) {
 		if (likely(page_count(buf->page) == 1)) {
-			if (!pipe->tmp_page[0])
-				free_slot = 0;
-			else if (!pipe->tmp_page[1])
-				free_slot = 1;
+			for (int i = 0; i < ARRAY_SIZE(pipe->tmp_page); i++) {
+				if (!pipe->tmp_page[i]) {
+					free_slot = i;
+					break;
+				}
+			}
 		}
 		if (unlikely(free_slot < 0))
 			goto out_fail;
@@ -876,15 +878,15 @@ long anon_pipe_try_write_leaf(struct file *filp, const char __user *ubuf,
 		goto out_fail;
 
 	int page_slot = -1;
-	if (pipe->tmp_page[0]) {
-		page = pipe->tmp_page[0];
-		page_slot = 0;
-	} else if (pipe->tmp_page[1]) {
-		page = pipe->tmp_page[1];
-		page_slot = 1;
-	} else {
-		goto out_fail;
+	for (int i = 0; i < ARRAY_SIZE(pipe->tmp_page); i++) {
+		if (pipe->tmp_page[i]) {
+			page = pipe->tmp_page[i];
+			page_slot = i;
+			break;
+		}
 	}
+	if (page_slot < 0)
+		goto out_fail;
 
 	if (unlikely(raw_copy_from_user(page_address(page), ubuf, total_len)))
 		goto out_fail;
