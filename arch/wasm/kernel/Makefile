@@ -8,6 +8,7 @@ obj-y += \
 	globals.o \
 	idle.o \
 	irq.o \
+	kwprof.o \
 	process.o \
 	ptrace.o \
 	remote_vm.o \
