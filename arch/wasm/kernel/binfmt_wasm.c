@@ -26,8 +26,9 @@
 #include "elf_container.h"
 #endif
 
-/* Four pages amortize host calls without requiring a large kernel allocation. */
-#define WASM_EXEC_MAX_CHUNK_SIZE SZ_256K
+/* Sixteen pages (1 MiB, matching virtio-fs max_readahead and mmap_file
+ * STREAM_STAGING_SIZE) amortize host calls on large binaries like FEX.wasm. */
+#define WASM_EXEC_MAX_CHUNK_SIZE SZ_1M
 #define WASM_ARG_LIMIT SZ_256K
 #define WASM32_MAX_MEMORY_PAGES (1U << (32 - PAGE_SHIFT))
 #define WASM64_MAX_MEMORY_PAGES (1U << (34 - PAGE_SHIFT))
@@ -435,6 +436,10 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 
 	chunk_size = min_t(loff_t, image_size, WASM_EXEC_MAX_CHUNK_SIZE);
 	chunk = kmalloc(chunk_size, GFP_KERNEL);
+	if (!chunk && chunk_size > (256UL * 1024)) {
+		chunk_size = 256UL * 1024;
+		chunk = kmalloc(chunk_size, GFP_KERNEL);
+	}
 	if (!chunk)
 		return -ENOMEM;
 
