@@ -1,4 +1,5 @@
 #include <linux/capability.h>
+#include <asm/kwprof.h>
 #include <linux/cred.h>
 #include <linux/entry-common.h>
 #include <linux/hrtimer.h>
@@ -115,6 +116,10 @@ static noinline void wasm_syscall_periodic_work(void)
 		if (t->deadline_ns)
 			wasm_timer_check();
 	}
+	if (kw_prof_enabled())
+		kw_prof_record(smp_processor_id(), KW_PROF_KIND_INSN,
+			       0, 0, current->pid, current->tgid,
+			       KW_PROF_FILE_UNKNOWN, 0, current->comm);
 }
 
 #ifdef CONFIG_64BIT

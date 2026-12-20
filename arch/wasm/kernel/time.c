@@ -8,6 +8,7 @@
 #include <linux/irqdomain.h>
 #include <linux/timekeeping.h>
 #include <asm/irq.h>
+#include <asm/kwprof.h>
 #include <asm/wasm_imports.h>
 #include <asm/param.h>
 #include <asm/timex.h>
@@ -78,6 +79,12 @@ static irqreturn_t timer_interrupt(int irq, void *dev)
 
 	if (evt->event_handler)
 		evt->event_handler(evt);
+
+	if (kw_prof_enabled())
+		kw_prof_record(smp_processor_id(), KW_PROF_KIND_KERNEL,
+			       (u64)(uintptr_t)__builtin_return_address(0), 0,
+			       current->pid, current->tgid,
+			       KW_PROF_FILE_UNKNOWN, 0, current->comm);
 
 	return IRQ_HANDLED;
 }

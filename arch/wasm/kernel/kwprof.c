@@ -2,16 +2,9 @@
 #include <asm/kwprof.h>
 #include <linux/compiler.h>
 #include <linux/string.h>
-#include <linux/threads.h>
-
-struct kw_prof_layout {
-	struct kw_prof_header hdr;
-	struct kw_prof_ring rings[NR_CPUS];
-	char files[KW_PROF_MAX_FILES][KW_PROF_PATH_SIZE];
-};
 
 /*
- * Single contiguous v2 layout so `exports.kw_prof` (address of &kw_prof.hdr)
+ * Single contiguous v2 layout so `exports.kw_prof_data` / `kw_prof_addr()`
  * matches `rings_off` and `files_off` directly in linear memory.
  */
 struct kw_prof_layout kw_prof_data __visible = {
@@ -74,4 +67,9 @@ void kw_prof_record(u32 cpu, u8 kind, u64 pc, u64 block,
 
 	smp_wmb();
 	WRITE_ONCE(r->head, head + 1U);
+}
+
+__attribute__((export_name("kw_prof_addr"))) u32 kw_prof_addr(void)
+{
+	return (u32)(uintptr_t)&kw_prof_data;
 }

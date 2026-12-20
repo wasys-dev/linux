@@ -2,6 +2,7 @@
 #ifndef _ASM_WASM_KWPROF_H
 #define _ASM_WASM_KWPROF_H
 
+#include <linux/threads.h>
 #include <linux/types.h>
 
 /*
@@ -73,11 +74,17 @@ _Static_assert(sizeof(struct kw_prof_sample) == KW_PROF_REC_SIZE,
 _Static_assert(sizeof(struct kw_prof_header) == 64U,
 	       "kw_prof_header must be 64 bytes");
 
+struct kw_prof_layout {
+	struct kw_prof_header hdr;
+	struct kw_prof_ring rings[NR_CPUS];
+	char files[KW_PROF_MAX_FILES][KW_PROF_PATH_SIZE];
+};
+
 extern struct kw_prof_layout kw_prof_data;
 
 static inline bool kw_prof_enabled(void)
 {
-	return unlikely(READ_ONCE(((const struct kw_prof_header *)&kw_prof_data)->flags) != 0);
+	return unlikely(READ_ONCE(kw_prof_data.hdr.flags) != 0);
 }
 
 void kw_prof_record(u32 cpu, u8 kind, u64 pc, u64 block,
