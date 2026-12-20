@@ -51,7 +51,6 @@ int main(void)
 	refused(10, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE, 0, -EINVAL);
 	refused(10, PAGE_SIZE, 8, MAP_PRIVATE, 0, -EINVAL);
 	refused(10, PAGE_SIZE, PROT_READ, MAP_SHARED, 0, -EINVAL);
-	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE | MAP_LOCKED, 0, -EINVAL);
 	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE | MAP_FIXED, 0, -ENOMEM);
 	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE | MAP_FIXED_NOREPLACE, 0, -ENOMEM);
 	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE, raw_offset(4096), -EINVAL);
@@ -178,6 +177,13 @@ int main(void)
 		assert(last_length == PAGE_SIZE);
 		clean();
 	}
+	ipc_lock_capable = false;
+	memlock_limit = 0;
+	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE | MAP_LOCKED, 0, -EPERM);
+	memlock_limit = PAGE_SIZE - 1;
+	refused(10, PAGE_SIZE, PROT_READ, MAP_PRIVATE | MAP_LOCKED, 0, -ENOMEM);
+	ipc_lock_capable = true;
+	memlock_limit = ULONG_MAX;
 	assert(reserve_copy(2 * PAGE_SIZE) && reserve_copy(2 * PAGE_SIZE));
 	int old_reads = reads;
 	assert(wasm_mmap_file(0, PAGE_SIZE, PROT_READ, MAP_PRIVATE, 10, 0) == -ENOMEM);

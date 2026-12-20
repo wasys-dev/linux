@@ -41,6 +41,16 @@ typedef _Atomic int atomic_t;
 #ifndef MAP_TYPE
 #define MAP_TYPE 0x0f
 #endif
+#ifndef CAP_IPC_LOCK
+#define CAP_IPC_LOCK 14
+#endif
+#ifndef RLIMIT_MEMLOCK
+#define RLIMIT_MEMLOCK 8
+#endif
+static bool ipc_lock_capable = true;
+static unsigned long memlock_limit = ULONG_MAX;
+static bool capable(int cap) { (void)cap; return ipc_lock_capable; }
+static unsigned long rlimit(int resource) { (void)resource; return memlock_limit; }
 
 struct super_block { bool erofs; void *s_bdev; };
 struct inode { unsigned int i_mode; struct super_block *i_sb; loff_t size; };
